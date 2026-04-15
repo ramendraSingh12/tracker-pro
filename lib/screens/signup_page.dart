@@ -1,9 +1,9 @@
 import 'dart:developer';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:tracker_pro/providers/providers.dart';
 import 'package:tracker_pro/screens/homepage.dart';
 
@@ -16,7 +16,6 @@ class SignupPage extends ConsumerStatefulWidget {
 
 class _SignupPageState extends ConsumerState<SignupPage> {
   final _formKey = GlobalKey<FormState>();
-
   final firestore = FirebaseFirestore.instance;
 
   final fullNameController = TextEditingController();
@@ -25,93 +24,128 @@ class _SignupPageState extends ConsumerState<SignupPage> {
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
 
+  @override
+  void dispose() {
+    fullNameController.dispose();
+    dobController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> pickDate() async {
+    // 1. Date picker open karo
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime(2000),
+      firstDate: DateTime(1950),
+      lastDate: DateTime.now(),
+      helpText: 'Select Date of Birth', // Optional: Help text dikhane ke liye
+    );
+
+    // 2. Check karo ki user ne cancel toh nahi kiya aur widget mounted hai ya nahi
+    if (picked != null && mounted) {
+      setState(() {
+        // 3. Formatting: "dd/MM/yyyy" se date hamesha 01/05/2024 ki tarah dikhegi
+        dobController.text = DateFormat('dd/MM/yyyy').format(picked);
+      });
+    }
+  }
+
   void signup() async {
     if (_formKey.currentState!.validate()) {
+      // Hide keyboard
+      FocusScope.of(context).unfocus();
+
+      // Start loading
+      ref.read(loadingProvider.notifier).state = true;
+
       try {
-        /// creating user with email and password
+        /// 1. Create user in Firebase Auth
         UserCredential userCredential = await FirebaseAuth.instance
             .createUserWithEmailAndPassword(
               email: emailController.text.trim(),
               password: passwordController.text.trim(),
             )
-            .timeout(
-              Duration(seconds: 10),
-            ); // set timeout for the operation if fail
+            .timeout(const Duration(seconds: 15));
 
-        /// trying to update display name for th user
+        /// 2. Update Display Name
         await userCredential.user!.updateDisplayName(
           fullNameController.text.trim(),
         );
 
-        /// reloading user to get updated info
-        await userCredential.user!.reload();
-
-        /// creating a document for the user in firestore with same uid
+        /// 3. Save additional data to Firestore
+        // Note: Password firestore mein save nahi karna chahiye (Security)
         await firestore.collection("users").doc(userCredential.user!.uid).set({
+          "uid": userCredential.user!.uid,
           "full_name": fullNameController.text.trim(),
           "DOB": dobController.text.trim(),
           "email": emailController.text.trim(),
-          "password": passwordController.text.trim(),
-          "createdAt": Timestamp.now(),
+          "createdAt": FieldValue.serverTimestamp(),
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Signup successful! Please login.")),
-        );
+        if (!mounted) return;
+
+        // Stop loading on success
+        ref.read(loadingProvider.notifier).state = false;
+
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("Signup successful!")));
+
+        // Navigate to Homepage
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => Homepage()),
+          MaterialPageRoute(builder: (context) => const Homepage()),
         );
+      } on FirebaseAuthException catch (e) {
+        if (!mounted) return;
+        ref.read(loadingProvider.notifier).state = false;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message ?? "Signup failed")));
       } catch (error) {
-        log("Signup failed: ${error.toString()}");
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Signup faild: ${error.toString()}")),
-        );
+        if (!mounted) return;
+        log("Signup error: $error");
+        ref.read(loadingProvider.notifier).state = false;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Error: ${error.toString()}")));
       }
-    }
-  }
-
-  Future<void> pickDate() async {
-    DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime(2000),
-      firstDate: DateTime(1950),
-      lastDate: DateTime.now(),
-    );
-
-    if (picked != null) {
-      dobController.text = "${picked.day}/${picked.month}/${picked.year}";
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    bool isPasswordVisible = ref.watch(passwordVisibilityProvider);
-    bool isConfirmPasswordVisible = ref.watch(
+    // Watching providers for UI updates
+    final isPasswordVisible = ref.watch(passwordVisibilityProvider);
+    final isConfirmPasswordVisible = ref.watch(
       confirmPasswordVisibilityProvider,
     );
+    final isLoading = ref.watch(loadingProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text("Sign Up")),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
-          key: _formKey, // ✅ IMPORTANT
+          key: _formKey,
           child: Column(
             children: [
+              const SizedBox(height: 10),
+
               /// Full Name
               TextFormField(
                 controller: fullNameController,
                 decoration: const InputDecoration(
                   labelText: "Full Name",
+                  prefixIcon: Icon(Icons.person_outline),
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return "Full name is required";
-                  }
-                  return null;
-                },
+                validator: (value) => (value == null || value.trim().isEmpty)
+                    ? "Full name is required"
+                    : null,
               ),
 
               const SizedBox(height: 15),
@@ -123,14 +157,12 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                 onTap: pickDate,
                 decoration: const InputDecoration(
                   labelText: "Date of Birth",
+                  prefixIcon: Icon(Icons.calendar_today_outlined),
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return "Date of birth is required";
-                  }
-                  return null;
-                },
+                validator: (value) => (value == null || value.isEmpty)
+                    ? "Date of birth is required"
+                    : null,
               ),
 
               const SizedBox(height: 15),
@@ -138,15 +170,17 @@ class _SignupPageState extends ConsumerState<SignupPage> {
               /// Email
               TextFormField(
                 controller: emailController,
+                keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                   labelText: "Email",
+                  prefixIcon: Icon(Icons.email_outlined),
                   border: OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
                     return "Email is required";
                   }
-                  if (!value.contains("@")) {
+                  if (!value.contains("@") || value.contains(" ")) {
                     return "Enter valid email";
                   }
                   return null;
@@ -156,84 +190,96 @@ class _SignupPageState extends ConsumerState<SignupPage> {
               const SizedBox(height: 15),
 
               /// Password
-              SizedBox(
-                height: 60,
-                child: TextFormField(
-                  controller: passwordController,
-                  obscureText: !isPasswordVisible,
-                  decoration: InputDecoration(
-                    labelText: "Password",
-                    border: OutlineInputBorder(),
-                    suffix: IconButton(
-                      onPressed: () {
-                        ref
-                            .read(passwordVisibilityProvider.notifier)
-                            .update((state) => !state);
-                      },
-                      icon: Icon(
-                        ref.read(passwordVisibilityProvider.notifier).state
-                            ? Icons.visibility
-                            : Icons.visibility_off,
-                      ),
+              TextFormField(
+                controller: passwordController,
+                obscureText: !isPasswordVisible,
+                decoration: InputDecoration(
+                  labelText: "Password",
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    onPressed: () {
+                      ref.read(passwordVisibilityProvider.notifier).state =
+                          !isPasswordVisible;
+                    },
+                    icon: Icon(
+                      isPasswordVisible
+                          ? Icons.visibility
+                          : Icons.visibility_off,
                     ),
                   ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return "Password is required";
-                    }
-                    if (value.length < 6) {
-                      return "Minimum 6 characters required";
-                    }
-                    return null;
-                  },
                 ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return "Password is required";
+                  }
+                  if (value.length < 6) return "Minimum 6 characters required";
+                  return null;
+                },
               ),
 
               const SizedBox(height: 15),
 
               /// Confirm Password
-              SizedBox(
-                height: 60,
-                child: TextFormField(
-                  controller: confirmPasswordController,
-                  obscureText: !isConfirmPasswordVisible,
-                  decoration: InputDecoration(
-                    labelText: "Confirm Password",
-                    border: OutlineInputBorder(),
-                    suffix: IconButton(
-                      onPressed: () {
-                        ref
-                            .read(confirmPasswordVisibilityProvider.notifier)
-                            .update((state) => !state);
-                      },
-                      icon: Icon(
-                        ref
-                                .read(
-                                  confirmPasswordVisibilityProvider.notifier,
-                                )
-                                .state
-                            ? Icons.visibility
-                            : Icons.visibility_off,
-                      ),
+              TextFormField(
+                controller: confirmPasswordController,
+                obscureText: !isConfirmPasswordVisible,
+                decoration: InputDecoration(
+                  labelText: "Confirm Password",
+                  prefixIcon: const Icon(Icons.lock_reset),
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    onPressed: () {
+                      ref
+                              .read(confirmPasswordVisibilityProvider.notifier)
+                              .state =
+                          !isConfirmPasswordVisible;
+                    },
+                    icon: Icon(
+                      isConfirmPasswordVisible
+                          ? Icons.visibility
+                          : Icons.visibility_off,
                     ),
                   ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return "Confirm your password";
-                    }
-                    if (value != passwordController.text) {
-                      return "Passwords do not match";
-                    }
-                    return null;
-                  },
                 ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return "Confirm your password";
+                  }
+                  if (value != passwordController.text) {
+                    return "Passwords do not match";
+                  }
+                  return null;
+                },
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 30),
 
-              ElevatedButton(
-                onPressed: signup,
-                child: const Text("Create Account"),
+              /// Create Account Button
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: isLoading ? null : signup,
+                  style: ElevatedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: isLoading
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          "Create Account",
+                          style: TextStyle(fontSize: 16),
+                        ),
+                ),
               ),
             ],
           ),
