@@ -3,35 +3,52 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker_pro/firebase_options.dart';
+import 'package:tracker_pro/providers/providers.dart';
 import 'package:tracker_pro/screens/homepage.dart';
 import 'package:tracker_pro/screens/login_page.dart';
+import 'package:tracker_pro/services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  runApp(
-    ProviderScope(child: MyApp()),
-  ); // ProviderScope is required to use Riverpod
+
+  /// Notification service start karo
+  await NotificationService.init();
+
+  runApp(const ProviderScope(child: MyApp()));
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
-  Widget loginOrHomepage() {
-    User? userCredential = FirebaseAuth.instance.currentUser;
-    if (userCredential != null) {
-      return Homepage();
-    } else {
-      return LoginPage();
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeProvider);
     return MaterialApp(
       title: "Tracker Pro",
-      theme: ThemeData.dark(),
-      home: loginOrHomepage(),
+      themeMode: themeMode,
+      theme: ThemeData.light(),
+      darkTheme: ThemeData.dark(),
+      // StreamBuilder real-time listen karega login/logout events ko
+      home: StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snapshot) {
+          // 1. Agar connection ho raha hai toh loading dikhao
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+
+          // 2. Agar user data mil gaya toh Homepage
+          if (snapshot.hasData && snapshot.data != null) {
+            return const Homepage();
+          }
+
+          // 3. Agar user login nahi hai toh LoginPage
+          return const LoginPage();
+        },
+      ),
     );
   }
 }

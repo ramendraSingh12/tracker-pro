@@ -1,328 +1,217 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:tracker_pro/core/helper.dart';
 import 'package:tracker_pro/providers/providers.dart';
+import 'package:tracker_pro/screens/login_page.dart';
+import 'package:tracker_pro/services/notification_service.dart';
 
 class Homepage extends ConsumerStatefulWidget {
   const Homepage({super.key});
 
   @override
-  ConsumerState<ConsumerStatefulWidget> createState() {
-    return _HomepageState();
-  }
+  ConsumerState<Homepage> createState() => _HomepageState(); // Proper generic type
 }
 
 class _HomepageState extends ConsumerState<Homepage> {
-  final TextEditingController controller = TextEditingController();
+  // Current user ko safe tareeke se lene ke liye
+  User? get user => FirebaseAuth.instance.currentUser;
 
-  void calenderDaterPicker(BuildContext context) async {
-    final DateTime? picked = await showDatePicker(
+  void logout() async {
+    final bool? status = await showDialog<bool>(
       context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-      initialDate: DateTime.now(),
-    );
-
-    if (picked != null) {
-      print("Selected Date: $picked");
-      ref.read(dateProvider.notifier).state = picked;
-    }
-  }
-
-  void showEditDialog(
-    BuildContext context,
-    WidgetRef ref,
-    int index,
-    int oldValue,
-  ) {
-    final controller = TextEditingController(text: oldValue.toString());
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text("Edit Value"),
-          content: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(hintText: "Enter new value"),
+      builder: (context) => AlertDialog(
+        title: const Text("Are you sure?"),
+        content: const Text("Do you really want to logout?"),
+        actions: [
+          TextButton(
+            // Dialogs mein TextButton zyada clean lagte hain
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Cancel", style: TextStyle(color: Colors.green)),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("Cancel"),
-            ),
-
-            ElevatedButton(
-              onPressed: () {
-                // final newValue = int.tryParse(controller.text) ?? 0;
-
-                // if (newValue > 0) {
-                //   ref
-                //       .read(trackerProvider.notifier)
-                //       .updateHistory(, newValue);
-                // }
-
-                // Navigator.pop(context);
-              },
-              child: const Text("Update"),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final data = ref.watch(trackerProvider);
-    final todayValue = data.history.isNotEmpty ? data.history.last.value : 0;
-    final dailyLeft = (300 - todayValue) < 0 ? 0 : (300 - todayValue);
-    final String pickedDate = ref
-        .watch(dateProvider)
-        .toIso8601String()
-        .split("T")[0];
-    final reversed = data.history.reversed.toList();
-
-    return Scaffold(
-      drawer: Drawer(
-        child: ListView(
-          children: [
-            DrawerHeader(
-              child: Text(FirebaseAuth.instance.currentUser!.email!),
-            ),
-            ListTile(
-              onTap: () async {
-                try {
-                  await FirebaseAuth.instance.signOut();
-                } catch (error) {
-                  Helper.messenger(context, error.toString());
-                }
-              },
-              trailing: Icon(Icons.logout),
-              title: Text("Log out?"),
-            ),
-          ],
-        ),
-      ),
-
-      appBar: AppBar(title: const Text("Tracker Pro"), centerTitle: true),
-
-      /// ✅ SINGLE LISTVIEW (NO BUG)
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          /// 🔥 4 BOXES
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              buildCard(
-                "Total",
-                "${data.totalSolved} / 4800",
-                Icons.list,
-                Colors.blue,
-              ),
-
-              buildCard(
-                "Daily Left",
-                "$dailyLeft",
-                Icons.track_changes,
-                Colors.orange,
-              ),
-
-              buildCard("Today", "$todayValue", Icons.today, Colors.green),
-
-              buildCard(
-                "Total Left",
-                "${data.remaining}",
-                Icons.pending,
-                Colors.red,
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 20),
-
-          /// ✏️ INPUT
-          TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              hintText: "Questions solved on $pickedDate?",
-              labelText: "Question Solved",
-              // label: Text(pickedDate),
-              border: OutlineInputBorder(),
-              suffixIcon: IconButton(
-                onPressed: () {
-                  calenderDaterPicker(context);
-                },
-                icon: Icon(Icons.calendar_month_rounded),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 15),
-
-          /// 🚀 SAVE BUTTON
           ElevatedButton(
-            onPressed: () {
-              final value = int.tryParse(controller.text) ?? 0;
-
-              if (value > 0) {
-                ref.read(trackerProvider.notifier).addToday(value);
-                controller.clear();
-
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text("Saved")));
-              }
-            },
-            child: const Text("Save"),
-          ),
-
-          const SizedBox(height: 30),
-
-          /// PROGRESS INDICATOR
-          Center(
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: data.progress),
-              duration: const Duration(milliseconds: 900),
-              curve: Curves.easeOut,
-              builder: (context, value, _) {
-                return Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    /// 🔘 Background Ring
-                    SizedBox(
-                      height: 150,
-                      width: 150,
-                      child: CircularProgressIndicator(
-                        value: 1,
-                        strokeWidth: 10,
-                        color: Colors.grey.shade200,
-                      ),
-                    ),
-
-                    /// 🌈 Gradient Progress (REAL KALAKARI)
-                    SizedBox(
-                      height: 150,
-                      width: 150,
-                      child: CircularProgressIndicator(
-                        color: Colors.orange,
-                        value: value,
-                        strokeWidth: 10,
-                        backgroundColor: Colors.transparent,
-                        strokeCap: StrokeCap.round,
-                      ),
-                    ),
-
-                    /// 🧠 Center Content
-                    Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          "${(value * 100).toStringAsFixed(0)}%",
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          "Completed",
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                      ],
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 30),
-
-          /// 📜 HISTORY TITLE
-          const Text(
-            "History",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-
-          const SizedBox(height: 10),
-
-          /// 📜 HISTORY LIST
-          ListView.builder(
-            itemCount: data.history.length,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemBuilder: (context, index) {
-              final item = reversed[index];
-
-              return Card(
-                child: ListTile(
-                  leading: CircleAvatar(child: Text("${index + 1}")),
-
-                  title: Text("${item.value} questions"),
-
-                  /// 📅 DATE SHOW
-                  subtitle: Text(item.date),
-
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      /// ✏️ EDIT
-                      IconButton(
-                        icon: const Icon(Icons.edit),
-                        onPressed: () {
-                          showEditDialog(context, ref, index, item.value);
-                        },
-                      ),
-
-                      /// 🗑️ DELETE
-                      IconButton(
-                        icon: const Icon(Icons.delete),
-                        onPressed: () {
-                          ref
-                              .read(trackerProvider.notifier)
-                              .deleteHistory(item.date);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("Logout"),
           ),
         ],
       ),
     );
+
+    if (status ?? false) {
+      await FirebaseAuth.instance.signOut();
+      if (!mounted) return; // ✅ Navigation se pehle safety check
+
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+        (route) => false, // Taaki user back karke wapas na aa sake
+      );
+    }
   }
 
-  /// 🔥 CARD
-  Widget buildCard(String title, String value, IconData icon, Color color) {
-    return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color, size: 30),
-            const SizedBox(height: 10),
-            Text(title),
-            const SizedBox(height: 5),
-            Text(
-              value,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+  Future<void> deleteAccount() async {
+    final bool? status = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Delete Account?"),
+        content: const Text(
+          "This action is permanent and might require a recent login.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Cancel"),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              "Delete Everything",
+              style: TextStyle(color: Colors.white),
             ),
+          ),
+        ],
+      ),
+    );
+
+    if (status ?? false) {
+      try {
+        final currentUser = FirebaseAuth.instance.currentUser;
+        if (currentUser != null) {
+          // 1. Firestore data delete karo
+          await FirebaseFirestore.instance
+              .collection("users")
+              .doc(currentUser.uid)
+              .delete();
+
+          // 2. Auth user delete karo
+          await currentUser.delete();
+
+          if (!mounted) return;
+          Helper.messenger(context, "Account Deleted Successfully");
+
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (context) => const LoginPage()),
+            (route) => false,
+          );
+        }
+      } on FirebaseAuthException catch (e) {
+        if (!mounted) return;
+        if (e.code == 'requires-recent-login') {
+          Helper.messenger(
+            context,
+            "Please logout and login again to delete account.",
+          );
+        } else {
+          Helper.messenger(context, e.message ?? "Delete failed");
+        }
+      } catch (error) {
+        if (!mounted) return;
+        Helper.messenger(context, error.toString());
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Check if user exists (Safety)
+    if (user == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: RichText(
+          text: TextSpan(
+            style: const TextStyle(fontSize: 24), // Standard style
+            children: [
+              TextSpan(
+                text: "T R A C K E R",
+                style: TextStyle(
+                  color: ref.watch(themeProvider) == ThemeMode.dark
+                      ? Colors.white
+                      : Colors.black,
+                ),
+              ),
+              WidgetSpan(
+                alignment: PlaceholderAlignment.top,
+                child: Transform.translate(
+                  offset: const Offset(2, -4),
+                  child: const Text(
+                    "Pro",
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.amberAccent,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        centerTitle: true,
+      ),
+      drawer: Drawer(
+        child: Column(
+          // ListView ki jagah Column use kar sakte ho agar footer chahiye
+          children: [
+            UserAccountsDrawerHeader(
+              // Flutter ka standard header
+              decoration: BoxDecoration(),
+              accountName: Text(user?.displayName ?? "User"),
+              accountEmail: Text(user?.email ?? ""),
+              currentAccountPicture: const CircleAvatar(
+                backgroundColor: Colors.amberAccent,
+                child: Icon(Icons.person, size: 40),
+              ),
+              otherAccountsPictures: [
+                IconButton(
+                  onPressed: () {
+                    final currentTheme = ref.read(themeProvider);
+                    ref
+                        .read(themeProvider.notifier)
+                        .state = currentTheme == ThemeMode.dark
+                        ? ThemeMode.light
+                        : ThemeMode.dark;
+                  },
+                  icon: Icon(
+                    ref.watch(themeProvider) == ThemeMode.dark
+                        ? Icons.light_mode
+                        : Icons.dark_mode,
+                  ),
+                ),
+              ],
+            ),
+            ListTile(
+              onTap: logout,
+              leading: const Icon(Icons.logout),
+              title: const Text("Log Out"),
+            ),
+            ListTile(
+              onTap: () {},
+              title: Text("Settings"),
+              leading: Icon(Icons.settings),
+            ),
+            const Spacer(), // Isse delete button bottom mein chala jayega
+            const Divider(),
+            ListTile(
+              onTap: deleteAccount,
+              leading: const Icon(Icons.delete_forever, color: Colors.red),
+              title: const Text(
+                "Delete Account",
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+            const SizedBox(height: 10),
           ],
         ),
       ),
+      body: Center(child: Text("Welcome to Tracker Pro")),
     );
   }
 }

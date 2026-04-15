@@ -1,14 +1,28 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:tracker_pro/model/history_item_model.dart';
 import 'package:tracker_pro/model/tracker_model.dart';
 import 'package:tracker_pro/services/firebase_services.dart';
 
-final passwordVisibilityProvider = StateProvider<bool>((ref) => false);
-final confirmPasswordVisibilityProvider = StateProvider<bool>((ref) => false);
-final loginPasswordVisibilityProvider = StateProvider<bool>((ref) => false);
+final passwordVisibilityProvider = StateProvider.autoDispose<bool>(
+  (ref) => false,
+);
+final confirmPasswordVisibilityProvider = StateProvider.autoDispose<bool>(
+  (ref) => false,
+);
+final loginPasswordVisibilityProvider = StateProvider.autoDispose<bool>(
+  (ref) => false,
+);
 
 final trackerProvider = StateNotifierProvider<TrackerNotifier, TrackerModel>(
   (ref) => TrackerNotifier(),
+);
+
+final loadingProvider = StateProvider.autoDispose((ref) => false);
+
+// providers.dart mein add karo
+final themeProvider = StateProvider.autoDispose<ThemeMode>(
+  (ref) => ThemeMode.dark,
 );
 
 final dateProvider = StateProvider<DateTime>((ref) => DateTime.now());
