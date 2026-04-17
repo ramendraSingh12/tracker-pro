@@ -29,7 +29,10 @@ class MyApp extends ConsumerWidget {
       themeMode: themeMode,
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),
+
       // StreamBuilder real-time listen karega login/logout events ko
+      themeAnimationDuration: const Duration(seconds: 1),
+      themeAnimationCurve: Curves.easeInOut,
       home: StreamBuilder<User?>(
         stream: FirebaseAuth.instance.authStateChanges(),
         builder: (context, snapshot) {

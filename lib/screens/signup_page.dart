@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:tracker_pro/core/helper.dart';
 import 'package:tracker_pro/providers/providers.dart';
 import 'package:tracker_pro/screens/homepage.dart';
 
@@ -32,25 +33,6 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     passwordController.dispose();
     confirmPasswordController.dispose();
     super.dispose();
-  }
-
-  Future<void> pickDate() async {
-    // 1. Date picker open karo
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime(2000),
-      firstDate: DateTime(1950),
-      lastDate: DateTime.now(),
-      helpText: 'Select Date of Birth', // Optional: Help text dikhane ke liye
-    );
-
-    // 2. Check karo ki user ne cancel toh nahi kiya aur widget mounted hai ya nahi
-    if (picked != null && mounted) {
-      setState(() {
-        // 3. Formatting: "dd/MM/yyyy" se date hamesha 01/05/2024 ki tarah dikhegi
-        dobController.text = DateFormat('dd/MM/yyyy').format(picked);
-      });
-    }
   }
 
   void signup() async {
@@ -154,7 +136,18 @@ class _SignupPageState extends ConsumerState<SignupPage> {
               TextFormField(
                 controller: dobController,
                 readOnly: true,
-                onTap: pickDate,
+                onTap: () async {
+                  final picked = await Helper.pickDate(context);
+
+                  if (picked != null && context.mounted) {
+                    setState(() {
+                      // 3. Formatting: "dd/MM/yyyy" se date hamesha 01/05/2024 ki tarah dikhegi
+                      dobController.text = DateFormat(
+                        'dd/MM/yyyy',
+                      ).format(picked);
+                    });
+                  }
+                },
                 decoration: const InputDecoration(
                   labelText: "Date of Birth",
                   prefixIcon: Icon(Icons.calendar_today_outlined),
