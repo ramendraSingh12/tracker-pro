@@ -25,7 +25,9 @@ final themeProvider = StateProvider.autoDispose<ThemeMode>(
   (ref) => ThemeMode.dark,
 );
 
-final dateProvider = StateProvider<DateTime>((ref) => DateTime.now());
+final dateProvider = StateProvider.autoDispose<DateTime>(
+  (ref) => DateTime.now(),
+);
 
 class TrackerNotifier extends StateNotifier<TrackerModel> {
   final service = FirestoreService();
