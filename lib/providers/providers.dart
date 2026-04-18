@@ -1,8 +1,8 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:tracker_pro/model/history_item_model.dart';
-import 'package:tracker_pro/model/tracker_model.dart';
-import 'package:tracker_pro/services/firebase_services.dart';
 
 final passwordVisibilityProvider = StateProvider.autoDispose<bool>(
   (ref) => false,
@@ -12,10 +12,6 @@ final confirmPasswordVisibilityProvider = StateProvider.autoDispose<bool>(
 );
 final loginPasswordVisibilityProvider = StateProvider.autoDispose<bool>(
   (ref) => false,
-);
-
-final trackerProvider = StateNotifierProvider<TrackerNotifier, TrackerModel>(
-  (ref) => TrackerNotifier(),
 );
 
 final loadingProvider = StateProvider.autoDispose((ref) => false);
@@ -29,55 +25,39 @@ final dateProvider = StateProvider.autoDispose<DateTime>(
   (ref) => DateTime.now(),
 );
 
-class TrackerNotifier extends StateNotifier<TrackerModel> {
-  final service = FirestoreService();
-  TrackerNotifier() : super(TrackerModel(totalSolved: 0, history: [])) {
-    load();
-  }
+// 1. Controller ke liye provider
+final scoreControllerProvider = Provider((ref) => TextEditingController());
 
-  Future<void> load() async {
-    final data = await service.getAll();
+// 2. Data save karne ka logic
+final homeLogicProvider = Provider((ref) {
+  final controller = ref.watch(scoreControllerProvider);
+  final user = FirebaseAuth.instance.currentUser;
 
-    final history = data
-        .map((e) => HistoryItem(date: e["date"], value: e["value"]))
-        .toList();
+  return HomeLogic(controller: controller, user: user);
+});
 
-    final total = history.fold(0, (sum, e) => sum + e.value);
+class HomeLogic {
+  final TextEditingController controller;
+  final User? user;
+  HomeLogic({required this.controller, required this.user});
 
-    state = TrackerModel(totalSolved: total, history: history);
-  }
+  Future<void> submitToFirebase() async {
+    if (controller.text.isEmpty || user == null) return;
 
-  Future<void> deleteHistory(String date) async {
-    final snapshot = await service.historyRef
-        .where("date", isEqualTo: date)
-        .get();
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user!.uid)
+          .collection('history')
+          .add({
+            'score': controller.text,
+            'date': DateTime.now().toIso8601String(),
+            'timestamp': FieldValue.serverTimestamp(),
+          });
 
-    if (snapshot.docs.isNotEmpty) {
-      await snapshot.docs.first.reference.delete();
+      controller.clear(); // Save hone ke baad field saaf kar dein
+    } catch (e) {
+      print("Error saving data: $e");
     }
-
-    await load();
-  }
-
-  Future<void> updateHistory(String date, int newValue) async {
-    final snapshot = await service.historyRef
-        .where("date", isEqualTo: date)
-        .get();
-
-    if (snapshot.docs.isNotEmpty) {
-      await snapshot.docs.first.reference.update({"value": newValue});
-    }
-
-    await load();
-  }
-
-  Future<void> addToday(int value) async {
-    final today = DateTime.now().toIso8601String().split("T")[0];
-
-    final item = HistoryItem(date: today, value: value);
-
-    await service.addOrUpdate(item);
-
-    await load(); // 🔥 refresh from cloud
   }
 }

@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:tracker_pro/core/helper.dart';
 import 'package:tracker_pro/providers/providers.dart';
-import 'package:tracker_pro/screens/homepage.dart';
+import 'package:tracker_pro/screens/home/homepage.dart';
 
 class SignupPage extends ConsumerStatefulWidget {
   const SignupPage({super.key});

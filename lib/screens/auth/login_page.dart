@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker_pro/core/helper.dart';
 import 'package:tracker_pro/providers/providers.dart';
-import 'package:tracker_pro/screens/homepage.dart';
-import 'package:tracker_pro/screens/signup_page.dart';
+import 'package:tracker_pro/screens/home/homepage.dart';
+import 'package:tracker_pro/screens/auth/signup_page.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
