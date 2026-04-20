@@ -62,7 +62,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isPasswordVisible = ref.watch(loginPasswordVisibilityProvider);
+    final isPasswordVisible = ref.watch(
+      visibilityProvider('login'),
+    ); // 'login' ID pass karein
     final isLoading = ref.watch(loadingProvider);
 
     return Scaffold(
@@ -112,11 +114,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       onPressed: () {
-                        // Better way to toggle using ref.read and current state
+                        // .notifier ke baad state update karein
                         ref
-                                .read(loginPasswordVisibilityProvider.notifier)
-                                .state =
-                            !isPasswordVisible;
+                            .read(visibilityProvider('login').notifier)
+                            .update((state) => !state);
                       },
                       icon: Icon(
                         isPasswordVisible

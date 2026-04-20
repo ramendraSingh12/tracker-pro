@@ -1,39 +1,33 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:tracker_pro/model/history_item_model.dart';
+import 'package:tracker_pro/model/tracker_model.dart';
 
-class FirestoreService {
-  final uid = FirebaseAuth.instance.currentUser!.uid;
+class FirebaseServices {
+  final String uid;
 
-  CollectionReference get historyRef => FirebaseFirestore.instance
-      .collection("users")
-      .doc(uid)
-      .collection("history");
+  FirebaseServices({required this.uid});
 
-  /// ADD / UPDATE (same date)
-  Future<void> addOrUpdate(HistoryItem item) async {
-    final snapshot = await historyRef.where("date", isEqualTo: item.date).get();
+  CollectionReference get historyRef =>
+      FirebaseFirestore.instance.collection("users/$uid/history");
 
-    if (snapshot.docs.isNotEmpty) {
-      /// update
-      await snapshot.docs.first.reference.update(item.toMap());
-    } else {
-      /// add
-      await historyRef.add(item.toMap());
-    }
+  Stream<List<HistoryItem>> get historyStream {
+    return historyRef.orderBy('date', descending: true).snapshots().map((
+      snapshot,
+    ) {
+      return snapshot.docs.map((doc) {
+        return HistoryItem.fromMap(doc.data() as Map<String, dynamic>, doc.id);
+      }).toList();
+    });
   }
 
-  /// DELETE
+  Future<void> add(HistoryItem item) async {
+    await historyRef.doc(item.date).set({
+      'score': item.score,
+      'date': item.date,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   Future<void> delete(String docId) async {
     await historyRef.doc(docId).delete();
-  }
-
-  /// GET ALL
-  Future<List<Map<String, dynamic>>> getAll() async {
-    final snapshot = await historyRef.get();
-
-    return snapshot.docs
-        .map((doc) => {"id": doc.id, ...doc.data() as Map<String, dynamic>})
-        .toList();
   }
 }

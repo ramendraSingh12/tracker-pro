@@ -49,7 +49,7 @@ class _HomepageState extends ConsumerState<Homepage> {
               ),
 
               // History List
-              HistoryDetails(submissionHistory: submissionHistory),
+              const HistoryDetails(),
             ],
           ),
         ),

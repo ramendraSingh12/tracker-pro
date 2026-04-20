@@ -1,82 +1,93 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tracker_pro/model/tracker_model.dart';
+import 'package:tracker_pro/providers/providers.dart';
 
-class ProgressSection extends ConsumerStatefulWidget {
-  final double value;
-  const ProgressSection({super.key, this.value = 0.0});
-
-  @override
-  ConsumerState<ProgressSection> createState() => _ProgressSectionState();
-}
-
-class _ProgressSectionState extends ConsumerState<ProgressSection> {
-  double? get value => widget.value;
+class ProgressSection extends ConsumerWidget {
+  // StatefulWidget ki zaroorat nahi hai yahan
+  const ProgressSection({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        height: 220, // Size thoda set kiya
-        width: 220,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.05), // Background halka rakha
-          shape: BoxShape.circle,
-        ),
-        child: Stack(
-          alignment:
-              Alignment.center, // Saare widgets ko beech mein lane ke liye
-          children: [
-            // 1. Background Circle (Jo khali dikhega)
-            SizedBox(
-              height: 200,
-              width: 200,
-              child: CircularProgressIndicator(
-                value: 1.0, // Full circle
-                strokeWidth: 12,
-                color: Colors.grey.withValues(alpha: 0.2), // Light grey track
-              ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    // 1. Watch the async provider
+    final trackerAsync = ref.watch(trackerProvider);
+
+    return trackerAsync.when(
+      data: (tracker) {
+        // Real progress value from model
+        final progressValue = tracker.progress;
+
+        return Center(
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            height: 220,
+            width: 220,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.05),
+              shape: BoxShape.circle,
             ),
-            // 2. Actual Progress Circle with Animation
-            TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: 0, end: value), // 0.2 matlab 20%
-              duration: const Duration(milliseconds: 1500),
-              builder: (context, value, child) {
-                return SizedBox(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Background Track
+                const SizedBox(
                   height: 200,
                   width: 200,
                   child: CircularProgressIndicator(
-                    value: value,
+                    value: 1.0,
                     strokeWidth: 12,
-                    strokeCap: StrokeCap
-                        .round, // Progress ke edges round dikhenge (Premium look)
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      Colors.orange,
-                    ),
+                    color: Color(0x339E9E9E), // Light grey track
                   ),
-                );
-              },
-            ),
-            // 3. Middle Text
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Text(
-                  "Progress",
-                  style: TextStyle(fontSize: 16, color: Colors.grey),
                 ),
-                Text(
-                  "${(value! * 100).toInt()}%", // Progress value here
-                  style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
-                  ),
+
+                // Animated Progress
+                TweenAnimationBuilder<double>(
+                  tween: Tween<double>(begin: 0, end: progressValue),
+                  duration: const Duration(milliseconds: 1500),
+                  curve: Curves.easeInOutCubic, // Thoda smooth animation
+                  builder: (context, animValue, child) {
+                    return SizedBox(
+                      height: 200,
+                      width: 200,
+                      child: CircularProgressIndicator(
+                        value: animValue,
+                        strokeWidth: 12,
+                        strokeCap: StrokeCap.round,
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          Colors.orange,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+
+                // Center Text
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text(
+                      "Progress",
+                      style: TextStyle(fontSize: 16, color: Colors.grey),
+                    ),
+                    Text(
+                      "${(progressValue * 100).toInt()}%",
+                      style: const TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
+      // Shimmer ya light loader dikha sakte ho
+      loading: () =>
+          const Center(child: CircularProgressIndicator(color: Colors.orange)),
+      error: (err, stack) =>
+          const Center(child: Icon(Icons.error, color: Colors.red)),
     );
   }
 }

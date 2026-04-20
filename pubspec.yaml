@@ -46,6 +46,7 @@ dependencies:
   firebase_messaging: ^16.2.0
   timezone: ^0.11.0
   flutter_timezone: ^5.0.2
+  flutter_launcher_icons: ^0.14.4
 
 dev_dependencies:
   flutter_test:
@@ -70,8 +71,9 @@ flutter:
   uses-material-design: true
 
   # To add assets to your application, add an assets section, like this:
-  # assets:
-  #   - images/a_dot_burr.jpeg
+  assets:
+    # - images/a_dot_burr.jpeg
+    - assets/icon/tracker_pro_icon.png
   #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see
@@ -99,3 +101,10 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icon/tracker_pro_icon_plus.png"
+  adaptive_icon_background: "#2E1A47" # Aapke icon ka background color
+  adaptive_icon_foreground: "assets/icon/tracker_pro_icon_plus.png"
