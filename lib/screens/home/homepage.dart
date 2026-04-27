@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker_pro/screens/home/widgets/custom_home_appbar.dart';
-import 'package:tracker_pro/screens/home/widgets/custom_home_drawer.dart';
+import 'package:tracker_pro/screens/home/widgets/drawer/custom_home_drawer.dart';
 import 'package:tracker_pro/screens/home/widgets/custom_home_textfield.dart';
 import 'package:tracker_pro/screens/home/widgets/history_details.dart';
 import 'package:tracker_pro/screens/home/widgets/progress_section.dart';

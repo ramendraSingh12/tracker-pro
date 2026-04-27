@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:tracker_pro/model/tracker_model.dart';
 import 'package:tracker_pro/providers/providers.dart';
 
 class ProgressSection extends ConsumerWidget {

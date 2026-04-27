@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker_pro/providers/providers.dart';
+import 'package:tracker_pro/screens/home/widgets/drawer/statistics_screen.dart';
 import 'package:tracker_pro/services/auth_service.dart';
 
 class CustomHomeDrawer extends ConsumerStatefulWidget {
@@ -122,7 +123,15 @@ class _CustomHomeDrawer extends ConsumerState<CustomHomeDrawer> {
                   _drawerTile(
                     icon: Icons.analytics_rounded,
                     title: "Statistics",
-                    onTap: () {},
+                    onTap: () {
+                      Navigator.pop(context); // Drawer close karein
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const StatisticsScreen(),
+                        ),
+                      );
+                    },
                   ),
                   const Divider(),
                   _drawerTile(
@@ -138,8 +147,21 @@ class _CustomHomeDrawer extends ConsumerState<CustomHomeDrawer> {
             ),
           ),
 
-          // 3. Danger Zone (Footer)
+          // Navigation Items ke niche ye add karein
           const Divider(),
+          _drawerTile(
+            icon: Icons.share_rounded,
+            title: "Share App",
+            onTap: () {
+              // Share.share('Check out Tracker Pro to boost your study!');
+            },
+          ),
+          _drawerTile(
+            icon: Icons.star_outline_rounded,
+            title: "Rate Us",
+            onTap: () {},
+          ),
+
           _drawerTile(
             icon: Icons.delete_forever_rounded,
             title: "Delete Account",
@@ -149,6 +171,26 @@ class _CustomHomeDrawer extends ConsumerState<CustomHomeDrawer> {
             color: Colors.red,
           ),
           const SizedBox(height: 10),
+          // const Spacer(), // Isse niche wala content ekdum bottom mein chala jayega
+          // Footer Section (App Version & Developer Info)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
+            child: Column(
+              children: [
+                const Text(
+                  "Made with by Ramendra",
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  "Version 1.0.4", // Dynamic version bhi le sakte ho
+                  style: TextStyle(fontSize: 10, color: Colors.grey.shade400),
+                ),
+              ],
+            ),
+          ),
+
+          // 3. Danger Zone (Footer)
         ],
       ),
     );
