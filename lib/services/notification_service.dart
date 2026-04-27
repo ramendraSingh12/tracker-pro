@@ -1,36 +1,52 @@
+import 'dart:developer';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
-import 'package:timezone/timezone.dart' as tz; // Sirf ye chahiye
+import 'package:timezone/timezone.dart' as tz;
 
 class NotificationService {
   static final FlutterLocalNotificationsPlugin _notificationsPlugin =
       FlutterLocalNotificationsPlugin();
 
-  static Future<void> init() async {
-    // 1. Timezone initialize karein
-    tz.initializeTimeZones();
-
-    // 2. Local location set karein (Isse 'tz.local' undefined nahi rahega)
-    tz.setLocalLocation(tz.getLocation("Asia/Kolkata"));
-    // Android Initialization settings
-    const AndroidInitializationSettings initializationSettingsAndroid =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
-
-    const InitializationSettings initializationSettings =
-        InitializationSettings(android: initializationSettingsAndroid);
-
-    // Permission mango (Android 13+ ke liye)
+  static void permissonHandler() async {
+    // 1. Android 13+ ke liye POST_NOTIFICATIONS check aur request
     if (await Permission.notification.isDenied) {
       await Permission.notification.request();
     }
+
+    // 2. Exact Alarm permission (Scheduled notifications ke liye)
+    // Note: Android iska popup nahi dikhata, settings khulwa deta hai
     if (await Permission.scheduleExactAlarm.isDenied) {
-      // Agar nahi hai, toh user ko settings mein bhejo
-      // Kyunki Android iska direct popup nahi dikhata, settings page khulwa deta hai
       await Permission.scheduleExactAlarm.request();
     }
+  }
 
-    await _notificationsPlugin.initialize(settings: initializationSettings);
+  static Future<void> init() async {
+    try {
+      /// setting the time zones
+      tz.initializeTimeZones();
+      tz.setLocalLocation(tz.getLocation("Asia/Kolkata"));
+
+      /// calling the permission handler
+      permissonHandler();
+
+      const AndroidInitializationSettings initializationSettingsAndroid =
+          AndroidInitializationSettings(
+            '@mipmap/launcher_icon',
+          ); // '@mipmap/' mat lagana
+
+      const InitializationSettings initializationSettings =
+          InitializationSettings(android: initializationSettingsAndroid);
+
+      // Initializing plugin
+      await _notificationsPlugin.initialize(settings: initializationSettings);
+
+      log("Notification Initialized Successfully!");
+    } catch (e) {
+      // Agar koi error aata hai (jaise icon missing), toh app freeze nahi hogi
+      log("Notification Init Error (Ignored for safety): $e");
+    }
   }
 
   static void showInstantNotification(String title, String body) {
@@ -45,49 +61,14 @@ class NotificationService {
       android: androidDetail,
     );
 
-    // ✅ Sabhi arguments ke saath unka naam specify kiya hai
     _notificationsPlugin.show(
-      id: DateTime.now()
-          .millisecond, // 'id' named parameter hai aur required hai
-      title: title, // positional ki jagah named 'title'
-      body: body, // positional ki jagah named 'body'
-      notificationDetails:
-          noticeDetail, // positional ki jagah named 'notificationDetails'
+      id: DateTime.now().millisecond,
+      title: title,
+      body: body,
+      notificationDetails: noticeDetail,
     );
   }
 
-  // LocalNotificationService class ke andar ye function daal do
-  static void showDelayedNotification(
-    String title,
-    String body, {
-    Duration duration = const Duration(seconds: 10),
-  }) async {
-    // 10 second ka delay set karne ke liye
-
-    AndroidNotificationDetails androidDetail = AndroidNotificationDetails(
-      'timer_channel',
-      'Timer Notifications',
-      importance: Importance.max,
-      priority: Priority.high,
-    );
-
-    NotificationDetails noticeDetail = NotificationDetails(
-      android: androidDetail,
-    );
-
-    // 10 second wait karne ke liye Future.delayed use karenge
-    // Kyunki hum local notification use kar rahe hain bina heavy scheduling ke
-    Future.delayed(duration, () {
-      _notificationsPlugin.show(
-        id: 2,
-        title: title,
-        body: body,
-        notificationDetails: noticeDetail,
-      );
-    });
-  }
-
-  // 👉 Ye wala function App Kill hone ke baad bhi chalega
   static void scheduleNotification(
     String title,
     String body, {
@@ -102,19 +83,12 @@ class NotificationService {
       ),
     );
 
-    // 2. zonedSchedule ko named parameters ke saath call karo
     await _notificationsPlugin.zonedSchedule(
-      id: 0, // 'id' required hai
-      title: title, // 'title' named hai
-      body: body, // 'body' named hai
-      scheduledDate: tz.TZDateTime.now(
-        tz.local,
-      ).add(duration), // 'scheduledDate' required hai
-
-      notificationDetails: noticeDetail, // 'notificationDetails' required hai
-      // In dono parameters ko bhi named likhna zaruri hai
-      // uiLocalNotificationDateInterpretation:
-      //     UILocalNotificationDateInterpretation.absoluteTime,
+      id: 0,
+      title: title,
+      body: body,
+      scheduledDate: tz.TZDateTime.now(tz.local).add(duration),
+      notificationDetails: noticeDetail,
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
     );
   }

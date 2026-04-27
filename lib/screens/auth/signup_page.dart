@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:tracker_pro/core/helper.dart';
 import 'package:tracker_pro/providers/providers.dart';
-import 'package:tracker_pro/screens/homepage.dart';
+import 'package:tracker_pro/screens/home/homepage.dart';
 
 class SignupPage extends ConsumerStatefulWidget {
   const SignupPage({super.key});
@@ -101,9 +101,9 @@ class _SignupPageState extends ConsumerState<SignupPage> {
   @override
   Widget build(BuildContext context) {
     // Watching providers for UI updates
-    final isPasswordVisible = ref.watch(passwordVisibilityProvider);
+    final isPasswordVisible = ref.watch(visibilityProvider('signup_pass'));
     final isConfirmPasswordVisible = ref.watch(
-      confirmPasswordVisibilityProvider,
+      visibilityProvider('signup_confirm'),
     );
     final isLoading = ref.watch(loadingProvider);
 
@@ -192,8 +192,10 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                   border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
                     onPressed: () {
-                      ref.read(passwordVisibilityProvider.notifier).state =
-                          !isPasswordVisible;
+                      // Update karne ka naya tarika
+                      ref
+                          .read(visibilityProvider('signup_pass').notifier)
+                          .update((state) => !state);
                     },
                     icon: Icon(
                       isPasswordVisible
@@ -224,9 +226,8 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                   suffixIcon: IconButton(
                     onPressed: () {
                       ref
-                              .read(confirmPasswordVisibilityProvider.notifier)
-                              .state =
-                          !isConfirmPasswordVisible;
+                          .read(visibilityProvider('signup_confirm').notifier)
+                          .update((state) => !state);
                     },
                     icon: Icon(
                       isConfirmPasswordVisible

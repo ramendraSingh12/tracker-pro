@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tracker_pro/firebase_options.dart';
 import 'package:tracker_pro/providers/providers.dart';
-import 'package:tracker_pro/screens/homepage.dart';
-import 'package:tracker_pro/screens/login_page.dart';
+import 'package:tracker_pro/screens/home/homepage.dart';
+import 'package:tracker_pro/screens/auth/login_page.dart';
 import 'package:tracker_pro/services/notification_service.dart';
 
 void main() async {
@@ -45,6 +45,7 @@ class MyApp extends ConsumerWidget {
 
           // 2. Agar user data mil gaya toh Homepage
           if (snapshot.hasData && snapshot.data != null) {
+            // return ExampleTest();
             return const Homepage();
           }
 
